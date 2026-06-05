@@ -3,6 +3,20 @@
 A minimalist Unix-like system running on a Game Boy (SM83 CPU), in colour.
 It boots straight into **jash**, its little shell.
 
+<p align="center">
+  <img src="docs/screenshots/gameboy.png" alt="uHART83 running on a Game Boy Color" width="320">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/demo.gif" alt="uHART83 demo — booting and running shell commands" width="320">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/splash.png" alt="boot splash" width="240">
+  &nbsp;
+  <img src="docs/screenshots/shell.png" alt="jash shell with on-screen keyboard" width="240">
+</p>
+
 - **jash** — uHART83's shell: ~12 commands — `pwd`, `ls`, `cd`, `mkdir`,
   `rm`, `cat`, `whoami`, `date`, `uptime`, `df`, `motd`, `fortune`, `help`
 - **Micro VFS** — in-RAM hierarchical filesystem: `/bin`, `/etc`, `/home`,
@@ -61,6 +75,12 @@ and run it on real Game Boy hardware.
 | `hart83.h`   | shared types and subsystem contracts  |
 
 `spike/` holds standalone experiments kept for reference.
+
+## Demo
+
+The animation above is `jash-gameboy.mp4` (full quality) composited into a
+Game Boy Color bezel — boot jingle, splash, then jash running `help`, `ls`,
+`fortune`, and friends.
 
 ## License
 
