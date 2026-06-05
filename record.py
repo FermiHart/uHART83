@@ -1,17 +1,9 @@
 #!/usr/bin/env python3
-"""uHART83-jash · record demo (40-col) — outcome-verified keyboard driver.
+"""uHART83-jash · record demo (40-col) to PNG frames.
 
-Root cause of earlier garbled input: the firmware's readline polls the joypad
-once per frame with rising-edge detection and DROPS presses that don't line up
-with its loop, so blind "press N times" is unreliable.
-
-This driver verifies the ACTUAL OUTCOME after every action by reading the GB
-background tile pixels:
-  - cursor column   : the '^' marker tile on row 17
-  - prompt length   : count of inked 4px half-columns on the prompt row (12),
-                      read from real tile pixel data (handles 2-glyph packing)
-After pressing A to type a glyph, it confirms the prompt grew by exactly one
-half-column; if the press dropped, it retries. Drift-free and deterministic.
+Now that text40 uses dirty-row incremental refresh, the firmware no longer
+stalls and SHORT button presses register cleanly — so simple open-loop driving
+is reliable again. Records boot + a scripted command tour for ffmpeg.
 
 F E R M I ∞ H A R T <contact@fermihart.com>
 SPDX-License-Identifier: Unlicense
@@ -28,8 +20,6 @@ for f in os.listdir(OUT):
 
 KB = [["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ ._-"],
       ["0123456789", "+-*/<>=()@", ":;,.?!_  &"]]
-PROMPT_ROW = 12
-MARK_ROW = 17
 
 def loc(ch):
     u = ch.upper()
@@ -42,80 +32,49 @@ def loc(ch):
 
 class Rec:
     def __init__(self, pb):
-        self.pb = pb; self.l = 0; self.n = 0; self.t = 0
-        self.tm = pb.tilemap_background
+        self.pb = pb; self.x = 0; self.y = 0; self.l = 0; self.n = 0; self.t = 0
     def snap(self):
-        if self.t % 3 == 0:
+        if self.t % 2 == 0:                 # ~30fps playback
             self.pb.screen.image.save(f"{OUT}/f{self.n:05d}.png")
             self.n += 1
         self.t += 1
     def idle(self, frames):
         for _ in range(frames):
             self.pb.tick(); self.snap()
-    def tap(self, b, hold=6, gap=14):
+    def tap(self, b, hold=4, gap=8):        # short press now reliable (dirty-row)
         self.pb.button_press(b)
         for _ in range(hold): self.pb.tick(); self.snap()
         self.pb.button_release(b)
         for _ in range(gap): self.pb.tick(); self.snap()
-    # ---- sensing via real tile pixels --------------------------------------
-    def _halves(self, idx):
-        """(left_inked, right_inked) for a background tile index."""
-        img = self.pb.get_tile(idx).image().convert("L")
-        px = img.load()
-        left  = any(px[x, y] < 200 for x in range(0, 4) for y in range(8))
-        right = any(px[x, y] < 200 for x in range(4, 8) for y in range(8))
-        return left, right
-    def prompt_halfcols(self):
-        """Number of inked 4px half-columns on the prompt row."""
-        n = 0
-        for i in range(20):
-            l, r = self._halves(self.tm[i, PROMPT_ROW])
-            n += (1 if l else 0) + (1 if r else 0)
-        return n
-    def mark_col(self):
-        for i in range(20):
-            l, r = self._halves(self.tm[i, MARK_ROW])
-            if l or r:
-                return i
-        return -1
-    # ---- closed-loop moves -------------------------------------------------
-    def goto_col(self, target, tries=16):
-        for _ in range(tries):
-            cur = self.mark_col()
-            if cur == target:
-                return True
-            self.tap("right" if cur < target else "left")
-        return self.mark_col() == target
-    def goto_row(self, target):
-        for _ in range(3):
-            self.tap("up")
-        for _ in range(target):
-            self.tap("down")
-    def typ(self, ch):
+    def home(self):
+        # reset cursor to (0,0): over-press left/up; firmware clamps at edges.
+        for _ in range(9): self.tap("left")
+        for _ in range(3): self.tap("up")
+        self.idle(8)                         # let the grid settle after reset
+        self.x = 0; self.y = 0
+    def typ(self, ch, double_first=False):
         L, r, c = loc(ch)
-        if self.l != L:
-            self.tap("select"); self.l = L
-        self.goto_row(r)
-        self.goto_col(c)
-        before = self.prompt_halfcols()
-        for _ in range(4):                 # verify the glyph actually landed
-            self.tap("a")
-            if self.prompt_halfcols() > before:
-                return
-        # if still not registered, give up on this char (rare); continue
+        if self.l != L: self.tap("select"); self.l = L
+        self.home()                          # absolute reset kills drift
+        for _ in range(r): self.tap("down")
+        for _ in range(c): self.tap("right")
+        self.y = r; self.x = c
+        self.tap("a")
     def line(self, s):
-        for ch in s:
-            self.typ(ch)
-        self.tap("start")
-        self.l = 0
+        # Generous settle so any pending scroll-refresh from the previous
+        # command's output finishes before the fresh readline arms — otherwise
+        # the first keypress lands while the firmware is mid-repaint and drops.
+        self.idle(45)
+        for ch in s: self.typ(ch)
+        self.tap("start"); self.x = 0; self.y = 0; self.l = 0
 
 def main():
     pb = PyBoy(ROM, window="null", cgb=True)
     rec = Rec(pb)
-    rec.idle(260)
-    for cmd in ["help", "ls", "motd", "pwd"]:
+    rec.idle(260)                           # boot splash
+    for cmd in ["help", "ls", "fortune", "date", "pwd", "whoami"]:
         rec.line(cmd)
-        rec.idle(120)
+        rec.idle(90)
     pb.stop()
     print(f"frames={rec.n}")
 
