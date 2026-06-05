@@ -13,6 +13,7 @@ SPDX-License-Identifier: Unlicense
 """
 from PIL import Image, ImageDraw
 import json
+import os
 
 # Canvas — portrait, room for body around a 640x576 screen.
 W, H = 900, 1500
@@ -83,7 +84,7 @@ for i in range(6):
         y = 1360 + j*26
         d.ellipse([x, y, x+12, y+12], fill=(55,150,148,255))
 
-img.save("/Users/admin/Documents/Code/uHart83-jash/assets/gbc-bezel.png")
+img.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "gbc-bezel.png"))
 
 geom = {"canvas": [W, H], "lcd": [lcd_x, lcd_y, lcd_w, lcd_h]}
 print(json.dumps(geom))

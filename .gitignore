@@ -1,4 +1,4 @@
-# Build artifacts (intermediate)
+# Build artifacts (intermediate, regenerable)
 src/*.o
 src/*.lst
 src/*.map
@@ -8,17 +8,24 @@ src/*.cdb
 src/*.adb
 src/*.noi
 src/*.asm
-src/diag.gb
-src/uhart83-cgb.gb
+src/*.gb
+spike/*.o
+spike/*.lst
+spike/*.map
+spike/*.sym
+spike/*.ihx
+spike/*.cdb
+spike/*.adb
+spike/*.noi
+spike/*.asm
+spike/*.gb
 
-# Python test env
+# Python env / cache
 .venv/
 .venv-test/
 __pycache__/
-
-# Test scratch
-/tmp/*.png
+*.pyc
 
 # Video pipeline scratch
 jash-demo-raw.mp4
-/tmp/jash-frames/
+jash-frames/

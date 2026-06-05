@@ -11,8 +11,9 @@ SPDX-License-Identifier: Unlicense
 import os
 from pyboy import PyBoy
 
-ROM = "/Users/admin/Documents/Code/uHart83-jash/uhart83-jash.gb"
-OUT = "/tmp/jash-frames"
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROM = os.path.join(HERE, "uhart83-jash.gb")
+OUT = os.path.join(os.environ.get("TMPDIR", "/tmp"), "jash-frames")
 os.makedirs(OUT, exist_ok=True)
 for f in os.listdir(OUT):
     if f.endswith(".png"):
