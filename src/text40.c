@@ -59,6 +59,8 @@ static uint8_t cur_col;                        /* 0..39                      */
 static uint8_t cur_row;                        /* 0..17                      */
 static uint8_t cur_pal;                        /* active palette 0..7        */
 static uint8_t is_cgb;                         /* runtime CGB detection      */
+static uint8_t scroll_top = 0;                 /* scroll region first row     */
+static uint8_t scroll_bot = T40_ROWS - 1;      /* scroll region last row      */
 
 /* ── Pair cache (rebuilt each refresh) ──────────────────────────────────── */
 static uint16_t pairkey[MAX_TILES];            /* (left<<8)|right per tile   */
@@ -104,21 +106,23 @@ static void compose_tile(uint8_t left, uint8_t right, uint8_t *out)
 
 static void scroll_up(void)
 {
-    uint8_t c;
-    /* roll char grid + palette grid up one row */
-    memmove(&grid[0][0], &grid[1][0], (T40_ROWS - 1) * T40_COLS);
-    memmove(&cellpal[0][0], &cellpal[1][0], (T40_ROWS - 1) * T40_TCOLS);
-    /* clear the freed bottom row */
-    for (c = 0; c < T40_COLS; c++)  grid[T40_ROWS - 1][c] = ' ';
-    for (c = 0; c < T40_TCOLS; c++) cellpal[T40_ROWS - 1][c] = cur_pal;
+    uint8_t r, c;
+    /* roll char + palette grids up one row WITHIN the scroll region only */
+    for (r = scroll_top; r < scroll_bot; r++) {
+        memmove(&grid[r][0], &grid[r + 1][0], T40_COLS);
+        memmove(&cellpal[r][0], &cellpal[r + 1][0], T40_TCOLS);
+    }
+    /* clear the freed bottom row of the region */
+    for (c = 0; c < T40_COLS; c++)  grid[scroll_bot][c] = ' ';
+    for (c = 0; c < T40_TCOLS; c++) cellpal[scroll_bot][c] = cur_pal;
 }
 
 static void newline(void)
 {
     cur_col = 0;
-    if (cur_row + 1 >= T40_ROWS) {
+    if (cur_row + 1 > scroll_bot) {
         scroll_up();
-        cur_row = T40_ROWS - 1;
+        cur_row = scroll_bot;
         text40_refresh();         /* keep VRAM in step after a scroll */
     } else {
         cur_row++;
@@ -247,3 +251,15 @@ void text40_refresh(void)
 
 uint8_t text40_col(void) { return cur_col; }
 uint8_t text40_row(void) { return cur_row; }
+
+/* Limit vertical scrolling to rows [top..bottom] (inclusive). Output above
+ * 'top' and below 'bottom' stays put — used to pin the on-screen keyboard at
+ * the bottom while command output scrolls in the upper window. */
+void text40_set_scroll_region(uint8_t top, uint8_t bottom)
+{
+    if (top > T40_ROWS - 1)    top = T40_ROWS - 1;
+    if (bottom > T40_ROWS - 1) bottom = T40_ROWS - 1;
+    if (top > bottom)          top = bottom;
+    scroll_top = top;
+    scroll_bot = bottom;
+}

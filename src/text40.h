@@ -61,4 +61,10 @@ void text40_refresh(void);
 uint8_t text40_col(void);
 uint8_t text40_row(void);
 
+/* Limit vertical scrolling to rows [top..bottom] inclusive. Rows outside the
+ * region never scroll — used to pin the on-screen keyboard at the bottom while
+ * command output scrolls in the upper window. Default region is the full
+ * screen (0..17). */
+void text40_set_scroll_region(uint8_t top, uint8_t bottom);
+
 #endif /* TEXT40_H */
