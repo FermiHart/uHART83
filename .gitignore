@@ -1,0 +1,20 @@
+# Build artifacts (intermediate)
+src/*.o
+src/*.lst
+src/*.map
+src/*.sym
+src/*.ihx
+src/*.cdb
+src/*.adb
+src/*.noi
+src/*.asm
+src/diag.gb
+src/uhart83-cgb.gb
+
+# Python test env
+.venv/
+.venv-test/
+__pycache__/
+
+# Test scratch
+/tmp/*.png
