@@ -23,7 +23,7 @@ void splash_show(void)
 
     /* Show title (centered via newlines) */
     tty_puts("\n\n");
-    tty_puts("   uHart83-jash v1.0\n");
+    tty_puts("   uHART83-jash v1.0\n");
     tty_puts("\n");
     tty_puts("  Unix shell on GB\n");
     tty_puts("\n\n");

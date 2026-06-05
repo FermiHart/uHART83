@@ -78,7 +78,7 @@ void vfs_init(void)
     vfs_add_file("/tmp", NULL, 1);
     
     /* /etc/motd — Message of the Day */
-    strcpy(buf, "uHart83-jash v1.0\n");
+    strcpy(buf, "uHART83-jash v1.0\n");
     strcat(buf, "Unix shell on Game Boy\n");
     strcat(buf, "Type 'help' for cmds\n");
     vfs_add_file("/etc/motd", buf, 0);

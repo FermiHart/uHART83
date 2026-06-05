@@ -25,7 +25,7 @@ void main(void)
     colors_paint_rainbow();
     
     /* Shell prompt loop */
-    tty_puts("\nuHart83-jash shell\n");
+    tty_puts("\nuHART83-jash shell\n");
     tty_puts("type 'help' for commands\n\n");
     
     for (;;) {
