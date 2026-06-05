@@ -1,4 +1,4 @@
-/* uHart83 · sound.c — Game Boy APU beep on channel 1.
+/* uHART83 · sound.c — Game Boy APU beep on channel 1.
  *
  *  Translate the uZ80 beep_tone(cycles, half) contract into a real square
  *  wave on the Game Boy's APU channel 1 (NR10-NR14 registers).

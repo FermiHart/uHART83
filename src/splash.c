@@ -1,4 +1,4 @@
-/* uHart83 · splash.c — Cartridge title screen and jingle.
+/* uHART83 · splash.c — Cartridge title screen and jingle.
  *
  *  Boot sequence: play jingle, show title, then drop to shell.
  *
@@ -6,7 +6,6 @@
  *  SPDX-License-Identifier: Unlicense
  */
 #include "hart83.h"
-#include "text40.h"
 #include <gb/gb.h>
 #include <stdio.h>
 
@@ -14,20 +13,27 @@ void splash_show(void)
 {
     uint8_t i;
 
-    /* Clear screen via text40 (owns VRAM now) */
-    text40_clear();
-
+    /* Clear screen */
+    cls();
+    
     /* Play boot jingle: 3-tone ascending beep */
     for (i = 0; i < 3; i++) {
         beep_tone(30 + i * 10, 512 - i * 80);  /* freq rising */
     }
 
-    /* Show title — each line a different rainbow palette (40-col centered) */
-    text40_color(0); text40_gotoxy(0, 3);  text40_puts("          uHART83-jash v1.0");
-    text40_color(4); text40_gotoxy(0, 5);  text40_puts("        Unix shell on Game Boy");
-    text40_color(2); text40_gotoxy(0, 8);  text40_puts("          Type 'help' for cmds");
-    text40_color(3); text40_gotoxy(0, 11); text40_puts("              (press A)");
-    text40_refresh();
+    /* Show title (centered via newlines) */
+    tty_puts("\n\n");
+    tty_puts("     uHART83 v1.0\n");
+    tty_puts("\n");
+    tty_puts("  Unix shell on GB\n");
+    tty_puts("\n\n");
+    tty_puts("     Type 'help'\n");
+    tty_puts("   for commands\n");
+    tty_puts("\n");
+    tty_puts("     (press A)\n");
+
+    /* Paint rainbow bands over the title (CGB only; no-op on DMG). */
+    colors_paint_rainbow();
 
     /* Wait for input or timeout (for headless compat) */
     uint16_t timeout = 300;
@@ -35,7 +41,7 @@ void splash_show(void)
         wait_vbl_done();
     }
 
-    text40_clear();
+    cls();
 }
 
 #define SRAM_CART_ADDR 0xA000

@@ -1,4 +1,4 @@
-/* uHart83-jash · vfs.c — Micro VFS for Game Boy (in-RAM, hierarchical).
+/* uHART83 · vfs.c — Micro VFS for Game Boy (in-RAM, hierarchical).
  *
  * Filesystem hierarchy:
  *   /bin/       (symlinks: ls, pwd, cd, etc)
@@ -17,8 +17,8 @@
 #include "hart83.h"
 
 #define VFS_MAX 20
-#define VFS_NAMEMAX 24
-#define VFS_DATAMAX 96
+#define VFS_NAMEMAX 32
+#define VFS_DATAMAX 256
 
 static vfs_entry_t vfs[VFS_MAX];
 static uint8_t vfs_count_actual = 0;
@@ -64,7 +64,7 @@ static void vfs_add_file(const char *path, const char *data, uint8_t is_dir)
 
 void vfs_init(void)
 {
-    char buf[96];
+    char buf[256];
     
     memset(vfs, 0, sizeof(vfs));
     vfs_count_actual = 0;
@@ -78,18 +78,19 @@ void vfs_init(void)
     vfs_add_file("/tmp", NULL, 1);
     
     /* /etc/motd — Message of the Day */
-    strcpy(buf, "uHART83-jash v1.0\n");
+    strcpy(buf, "uHART83 v1.0\n");
     strcat(buf, "Unix shell on Game Boy\n");
     strcat(buf, "Type 'help' for cmds\n");
     vfs_add_file("/etc/motd", buf, 0);
     
     /* /etc/hostname */
-    vfs_add_file("/etc/hostname", "uHart83\n", 0);
+    vfs_add_file("/etc/hostname", "uhart83\n", 0);
     
     /* /etc/os-release */
-    strcpy(buf, "NAME=\"uHart83-jash\"\n");
+    strcpy(buf, "NAME=\"uHART83\"\n");
     strcat(buf, "VERSION=\"1.0\"\n");
     strcat(buf, "ID=uhart83\n");
+    strcat(buf, "SHELL=jash\n");
     vfs_add_file("/etc/os-release", buf, 0);
     
     /* /root/profile — shell config stub */

@@ -15,7 +15,7 @@
 set -e
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-ROM="$HERE/uhart83-jash.gb"
+ROM="$HERE/uhart83.gb"
 PY="${PYBOY_PYTHON:-python3}"
 
 if [ ! -f "$ROM" ]; then

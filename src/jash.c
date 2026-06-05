@@ -1,4 +1,4 @@
-/* uHart83-jash · jash.c — Unix-like shell for GB (~10 commands).
+/* uHART83 · jash.c — the shell: Unix-like command parser for GB.
  *
  * Commands: pwd, ls, cd, mkdir, rm, cat, whoami, date, uptime, df
  *           motd (show MOTD), fortune (random phrase)
