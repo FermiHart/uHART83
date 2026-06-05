@@ -21,16 +21,18 @@ static uint8_t is_cgb = 0;
 static uint8_t current_palette = 0;
 
 /* 8 background palettes x 4 colors (RGB555 via RGB(r,g,b), channels 0..31).
- * Layout per palette: paper(white) -> light -> mid -> INK(vivid).  */
+ * UNIX TERMINAL look: paper(BLACK) -> dim -> mid -> INK(vivid bright).
+ * The GBDK console renders glyphs with color INDEX 3 as ink over INDEX 0
+ * paper, so index0 must be black and index3 the bright phosphor colour.   */
 static const palette_color_t rainbow[8 * 4] = {
-    /* 0 RED      */ RGB(31,31,31), RGB(31,20,20), RGB(31,10,10), RGB(31, 0, 0),
-    /* 1 ORANGE   */ RGB(31,31,31), RGB(31,24,12), RGB(31,18, 4), RGB(31,14, 0),
-    /* 2 YELLOW   */ RGB(31,31,31), RGB(31,31,14), RGB(28,28, 4), RGB(26,24, 0),
-    /* 3 GREEN    */ RGB(31,31,31), RGB(16,31,16), RGB( 6,26, 6), RGB( 0,22, 0),
-    /* 4 CYAN     */ RGB(31,31,31), RGB(14,31,31), RGB( 2,24,28), RGB( 0,18,24),
-    /* 5 BLUE     */ RGB(31,31,31), RGB(14,16,31), RGB( 4, 8,28), RGB( 2, 4,31),
-    /* 6 MAGENTA  */ RGB(31,31,31), RGB(31,14,31), RGB(28, 4,26), RGB(28, 0,24),
-    /* 7 VIOLET   */ RGB(31,31,31), RGB(22,14,31), RGB(16, 4,28), RGB(12, 0,28),
+    /* 0 RED      */ RGB( 0, 0, 0), RGB(10, 0, 0), RGB(20, 4, 4), RGB(31, 6, 6),
+    /* 1 ORANGE   */ RGB( 0, 0, 0), RGB(12, 6, 0), RGB(22,12, 2), RGB(31,18, 2),
+    /* 2 YELLOW   */ RGB( 0, 0, 0), RGB(12,11, 0), RGB(24,22, 2), RGB(31,30, 6),
+    /* 3 GREEN    */ RGB( 0, 0, 0), RGB( 0,12, 0), RGB( 4,22, 4), RGB(10,31,10),
+    /* 4 CYAN     */ RGB( 0, 0, 0), RGB( 0,12,14), RGB( 2,22,26), RGB( 8,31,31),
+    /* 5 BLUE     */ RGB( 0, 0, 0), RGB( 2, 4,14), RGB( 6,10,26), RGB(12,18,31),
+    /* 6 MAGENTA  */ RGB( 0, 0, 0), RGB(12, 0,12), RGB(22, 4,22), RGB(31, 8,31),
+    /* 7 VIOLET   */ RGB( 0, 0, 0), RGB( 8, 2,14), RGB(16, 6,24), RGB(24,12,31),
 };
 
 /* DMG grayscale fallback for each "logical" color (all map to black ink). */
@@ -40,10 +42,12 @@ void colors_init(void)
     is_cgb = (_cpu == CGB_TYPE);
 
     if (!is_cgb) {
-        /* DMG: classic crisp grayscale (white paper, black ink). */
-        BGP_REG  = 0xE4;
-        OBP0_REG = 0xE4;
-        OBP1_REG = 0xE4;
+        /* DMG: inverted terminal look — black paper, white ink.
+         * BGP 0x1B maps: idx0=black, idx1=dark, idx2=light, idx3=white.
+         * The console font draws ink at idx3 = white over idx0 = black. */
+        BGP_REG  = 0x1B;
+        OBP0_REG = 0x1B;
+        OBP1_REG = 0x1B;
         return;
     }
 

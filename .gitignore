@@ -18,3 +18,7 @@ __pycache__/
 
 # Test scratch
 /tmp/*.png
+
+# Video pipeline scratch
+jash-demo-raw.mp4
+/tmp/jash-frames/
