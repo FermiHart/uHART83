@@ -29,14 +29,12 @@ void main(void)
     splash_show();
 
     /* Lock output to the upper window; keyboard owns rows 12..17. */
-    text40_clear();
     text40_set_scroll_region(OUT_TOP, OUT_BOTTOM);
+    text40_clear();
 
     /* Shell banner in the output window */
-    text40_color(0);
-    text40_gotoxy(0, OUT_BOTTOM); tty_puts("uHART83-jash shell"); text40_putc('\n');
-    text40_color(2);
-    text40_gotoxy(0, OUT_BOTTOM); tty_puts("type 'help' for commands"); text40_putc('\n');
+    text40_color(0); tty_puts("uHART83-jash shell\n");
+    text40_color(2); tty_puts("type 'help' for commands\n");
 
     for (;;) {
         char buf[40];

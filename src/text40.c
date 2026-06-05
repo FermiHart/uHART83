@@ -62,8 +62,10 @@ static uint8_t is_cgb;                         /* runtime CGB detection      */
 static uint8_t scroll_top = 0;                 /* scroll region first row     */
 static uint8_t scroll_bot = T40_ROWS - 1;      /* scroll region last row      */
 
-/* ── Pair cache (rebuilt each refresh) ──────────────────────────────────── */
+/* ── Pair cache (PERSISTENT across refreshes; rebuilt only on overflow) ──── */
 static uint16_t pairkey[MAX_TILES];            /* (left<<8)|right per tile   */
+static uint16_t npairs;                         /* next free tile index       */
+static uint8_t  dirty[T40_ROWS];                /* per-row "needs repaint"    */
 
 /* 8 CGB background palettes, index0 = BLACK paper, index3 = vivid ink.
  * Mirrors the UNIX-terminal rainbow of src/colors.c (channels 0..31).        */
@@ -111,10 +113,12 @@ static void scroll_up(void)
     for (r = scroll_top; r < scroll_bot; r++) {
         memmove(&grid[r][0], &grid[r + 1][0], T40_COLS);
         memmove(&cellpal[r][0], &cellpal[r + 1][0], T40_TCOLS);
+        dirty[r] = 1;                 /* contents moved -> repaint */
     }
     /* clear the freed bottom row of the region */
     for (c = 0; c < T40_COLS; c++)  grid[scroll_bot][c] = ' ';
     for (c = 0; c < T40_TCOLS; c++) cellpal[scroll_bot][c] = cur_pal;
+    dirty[scroll_bot] = 1;
 }
 
 static void newline(void)
@@ -139,6 +143,9 @@ void text40_init(void)
     cur_col = 0;
     cur_row = 0;
     cur_pal = 0;
+    npairs  = 1;                   /* cache starts with only the blank pair */
+    scroll_top = 0;
+    scroll_bot = T40_ROWS - 1;
 
     DISPLAY_OFF;
 
@@ -164,7 +171,11 @@ void text40_clear(void)
     for (r = 0; r < T40_ROWS; r++) {
         for (c = 0; c < T40_COLS; c++)  grid[r][c] = ' ';
         for (c = 0; c < T40_TCOLS; c++) cellpal[r][c] = cur_pal;
+        dirty[r] = 1;                 /* all rows need repaint */
     }
+    /* reset the persistent pair cache: only the blank pair remains */
+    pairkey[BLANK_TILE] = ((uint16_t)' ' << 8) | (uint16_t)' ';
+    npairs = 1;
     cur_col = 0;
     cur_row = 0;
     text40_refresh();
@@ -186,6 +197,7 @@ void text40_putc(char c)
     }
     grid[cur_row][cur_col] = (uint8_t)c;
     cellpal[cur_row][cur_col >> 1] = cur_pal;   /* tile cell = col / 2 */
+    dirty[cur_row] = 1;                          /* mark row for repaint */
 
     if (++cur_col >= T40_COLS) {                 /* wrap at column 40 */
         newline();
@@ -202,50 +214,78 @@ void text40_color(uint8_t palette)
     cur_pal = (uint8_t)(palette & 0x07);
 }
 
-/* Full dedup render pass: compose distinct pairs into tiles 1..255, map the
- * 20x18 cells, and (CGB) write per-cell palette attributes. Honours the tile
- * budget by degrading exhausted-frame new pairs to the blank tile.            */
-void text40_refresh(void)
+/* Find or allocate a tile for the (left,right) pair in the PERSISTENT cache.
+ * Returns a tile index 0..255. When the cache is full:
+ *   - if 'allow_overflow' is set, returns 0xFFFF so the caller can trigger ONE
+ *     full rebuild (reclaims pairs no longer on screen);
+ *   - otherwise (already inside a rebuild) degrades to the blank tile so VRAM
+ *     is never corrupted. */
+static uint16_t pair_tile(uint8_t left, uint8_t right, uint8_t allow_overflow)
 {
     uint8_t  tilebuf[16];
+    uint16_t key = ((uint16_t)left << 8) | (uint16_t)right;
+    uint16_t idx;
+
+    for (idx = 0; idx < npairs; idx++) {
+        if (pairkey[idx] == key) return idx;
+    }
+    if (npairs >= MAX_TILES) {
+        return allow_overflow ? 0xFFFF : BLANK_TILE;
+    }
+
+    compose_tile(left, right, tilebuf);
+    set_bkg_data((uint8_t)npairs, 1, tilebuf);
+    pairkey[npairs] = key;
+    return npairs++;
+}
+
+/* Paint one tile row from the shadow grid into VRAM (tiles + CGB attrs).
+ * 'allow_overflow' forwards to pair_tile; returns 0 on overflow signal. */
+static uint8_t render_row(uint8_t r, uint8_t allow_overflow)
+{
     uint8_t  map[T40_TCOLS];
     uint8_t  attr[T40_TCOLS];
-    uint16_t npairs;              /* next free tile index (1 reserved 0=blank) */
-    uint8_t  r, c;
+    uint8_t  c;
 
-    pairkey[BLANK_TILE] = ((uint16_t)' ' << 8) | (uint16_t)' ';
-    npairs = 1;
+    for (c = 0; c < T40_TCOLS; c++) {
+        uint16_t t = pair_tile(grid[r][c * 2 + 0], grid[r][c * 2 + 1], allow_overflow);
+        if (t == 0xFFFF) return 0;                /* overflow signalled */
+        map[c]  = (uint8_t)t;
+        attr[c] = cellpal[r][c];
+    }
+    set_bkg_tiles(0, r, T40_TCOLS, 1, map);
+    if (is_cgb) set_bkg_attributes(0, r, T40_TCOLS, 1, attr);
+    return 1;
+}
 
-    for (r = 0; r < T40_TROWS; r++) {
-        for (c = 0; c < T40_TCOLS; c++) {
-            uint8_t  left  = grid[r][c * 2 + 0];
-            uint8_t  right = grid[r][c * 2 + 1];
-            uint16_t key   = ((uint16_t)left << 8) | (uint16_t)right;
-            uint16_t idx;
-            uint16_t found = MAX_TILES;   /* sentinel = not found */
+/* Incremental repaint: only rows flagged dirty are re-rendered, reusing the
+ * persistent pair cache. This makes the common case (a few changed rows) cheap
+ * — a handful of tile uploads instead of recomposing all 360 cells every call,
+ * which is what previously stalled the firmware's per-frame input polling.
+ *
+ * TILE BUDGET: the cache persists across calls and grows as new glyph pairs
+ * appear. If it ever fills (>255 distinct live pairs — only with a full screen
+ * of highly varied text), render_row signals overflow and we do ONE full
+ * rebuild: reset the cache and repaint all 18 rows, reclaiming pairs no longer
+ * on screen. During the rebuild, any residual overflow degrades to the blank
+ * tile (allow_overflow=0) so VRAM is never corrupted. Honest worst case. */
+void text40_refresh(void)
+{
+    uint8_t r;
 
-            /* linear lookup in the per-frame pair cache */
-            for (idx = 0; idx < npairs; idx++) {
-                if (pairkey[idx] == key) { found = idx; break; }
+    for (r = 0; r < T40_ROWS; r++) {
+        if (!dirty[r]) continue;
+        if (!render_row(r, 1)) {
+            uint8_t rr;
+            pairkey[BLANK_TILE] = ((uint16_t)' ' << 8) | (uint16_t)' ';
+            npairs = 1;
+            for (rr = 0; rr < T40_ROWS; rr++) {
+                render_row(rr, 0);    /* no overflow signal: degrade to blank */
+                dirty[rr] = 0;
             }
-
-            if (found != MAX_TILES) {
-                map[c] = (uint8_t)found;
-            } else if (npairs < MAX_TILES) {
-                compose_tile(left, right, tilebuf);
-                set_bkg_data((uint8_t)npairs, 1, tilebuf);
-                pairkey[npairs] = key;
-                map[c] = (uint8_t)npairs;
-                npairs++;
-            } else {
-                /* budget exhausted: degrade to blank, never corrupt VRAM */
-                map[c] = BLANK_TILE;
-            }
-
-            attr[c] = cellpal[r][c];
+            return;
         }
-        set_bkg_tiles(0, r, T40_TCOLS, 1, map);
-        if (is_cgb) set_bkg_attributes(0, r, T40_TCOLS, 1, attr);
+        dirty[r] = 0;
     }
 }
 

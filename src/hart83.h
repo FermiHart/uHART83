@@ -59,10 +59,14 @@ const char *tty_hist_get(uint8_t back);   /* 1 = most recent, "" if none     */
 void beep_tone(uint16_t cycles, uint16_t half);
 
 /* ── VFS (micro filesystem, hierarchical: /bin /etc /home /root /tmp) ──── */
+/* RAM budget: the GB has only 8 KB WRAM, shared with the 40-col text40 engine
+ * (grid 720B + cellpal 360B + pair cache 512B). VFS entries are therefore kept
+ * small: path 24B + data 96B per entry. Real files here (motd, hostname,
+ * os-release, .profile) are well under 96 bytes. */
 typedef struct {
-    char path[32];
+    char path[24];
     uint16_t size;
-    uint8_t data[256];
+    uint8_t data[96];
     uint8_t is_dir;
     uint8_t is_symlink;
 } vfs_entry_t;

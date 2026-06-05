@@ -17,8 +17,8 @@
 #include "hart83.h"
 
 #define VFS_MAX 20
-#define VFS_NAMEMAX 32
-#define VFS_DATAMAX 256
+#define VFS_NAMEMAX 24
+#define VFS_DATAMAX 96
 
 static vfs_entry_t vfs[VFS_MAX];
 static uint8_t vfs_count_actual = 0;
@@ -64,7 +64,7 @@ static void vfs_add_file(const char *path, const char *data, uint8_t is_dir)
 
 void vfs_init(void)
 {
-    char buf[256];
+    char buf[96];
     
     memset(vfs, 0, sizeof(vfs));
     vfs_count_actual = 0;
