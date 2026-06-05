@@ -86,4 +86,16 @@ void splash_show(void);
 uint8_t sram_has_magic(void);
 void sram_write_magic(void);
 
+/* ── colors (CGB rainbow + DMG grayscale auto-detect) ────────────────────── */
+void colors_init(void);
+void colors_set_prompt(void);
+void colors_set_output(void);
+void colors_set_success(void);
+void colors_set_error(void);
+void colors_set_info(void);
+uint8_t colors_is_cgb(void);
+uint8_t colors_current_palette(void);
+void colors_paint_rainbow(void);
+void colors_paint_row(uint8_t row, uint8_t pal);
+
 #endif /* HART83_H */

@@ -52,6 +52,7 @@ static void tty_puts_buf(const uint8_t *buf, uint16_t len)
 
 static void cmd_pwd(void)
 {
+    colors_set_info();
     tty_puts(cwd);
     tty_puts("\n");
 }
@@ -62,6 +63,7 @@ static void cmd_ls(void)
     uint8_t count = vfs_count();
     uint8_t found = 0;
     
+    colors_set_success();
     for (i = 0; i < count; i++) {
         vfs_entry_t *e = vfs_find_by_idx(i);
         if (!e) continue;

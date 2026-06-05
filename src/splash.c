@@ -32,6 +32,9 @@ void splash_show(void)
     tty_puts("\n");
     tty_puts("     (press A)\n");
 
+    /* Paint rainbow bands over the title (CGB only; no-op on DMG). */
+    colors_paint_rainbow();
+
     /* Wait for input or timeout (for headless compat) */
     uint16_t timeout = 300;
     while (timeout-- && !((joypad() & 0x80))) {
